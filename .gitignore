@@ -44,3 +44,6 @@ next-env.d.ts
 !.env.example
 # local development files (disk storage)
 /.data
+
+# local test material
+/.test/
