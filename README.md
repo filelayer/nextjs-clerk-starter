@@ -60,7 +60,7 @@ npx filelayer prove_isolation --baseUrl http://localhost:3000
 ## Deploy
 
 - Run `npm run migrate` before the app starts (on Vercel, `npm run migrate && next build` as the build command). Requests never migrate. Not needed with Managed.
-- Set `CRON_SECRET` and call `/api/cron/filelayer-jobs` once a day with `Authorization: Bearer <CRON_SECRET>`, to purge the trash and remove abandoned uploads. On Vercel, the `vercel.json` in this repository does it, once a day in the 04:00 UTC hour (within that hour on the Hobby plan); Vercel sends the `CRON_SECRET` you set as that header.
+- Set `CRON_SECRET` and call `/api/cron/filelayer-jobs` once a day with `Authorization: Bearer <CRON_SECRET>`, to purge the trash and remove abandoned uploads. On Vercel, the `vercel.json` in this repository does it, once a day in the 04:00 UTC hour (within that hour on the Hobby plan); Vercel sends the `CRON_SECRET` you set as that header. With Filelayer Managed (`FILELAYER_API_KEY` set) none of this is needed: the service runs the cleanup every hour, and the route answers 204 without doing anything.
 - Set `FILELAYER_PUBLIC_URL` to the address people reach the app at.
 
 ## Where things are

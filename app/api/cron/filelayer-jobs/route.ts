@@ -5,6 +5,10 @@ import { fl } from "@/lib/filelayer";
 // Outside the handler's mount, with no resolveActor: the secret is the only way in.
 // Nothing from the request reaches jobs.run, and the answer is the counts alone.
 export async function GET(request: Request) {
+  // With Filelayer Managed the service runs these jobs itself, every hour: nothing to do here.
+  if (process.env.FILELAYER_API_KEY) {
+    return new Response(null, { status: 204, headers: { "x-filelayer-cron": "managed" } });
+  }
   const secret = process.env.CRON_SECRET;
   // Compared as hashes of equal length, in constant time.
   const digest = (value: string) => createHash("sha256").update(value).digest();
