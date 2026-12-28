@@ -105,7 +105,14 @@ function FileRow({ file, onChange, onError }: { file: FileObject; onChange: () =
           </div>
         </div>
         <div className="flex gap-2 text-sm">
-          <button className="rounded border px-2 py-1" onClick={() => run(async () => window.open((await fl.files.downloadUrl(file.id)).url, "_blank"))}>
+          <button className="rounded border px-2 py-1" onClick={() =>
+              run(async () => {
+                // Same tab, not window.open: after the await it is no longer a click, and browsers block popups.
+                // The file is served as an attachment, so the page stays where it is.
+                window.location.assign((await fl.files.downloadUrl(file.id)).url);
+              })
+            }
+          >
             Download
           </button>
           <button
