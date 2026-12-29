@@ -29,6 +29,8 @@ Put your Clerk development keys in `.env.local`, then choose where files live.
 
 **Filelayer Managed.** One key, no database or bucket to run. Its Free plan is open; [pricing](https://filelayer.dev/pricing) says what it includes.
 
+> **Known issue with Managed in alpha.5.** Opening a share link does not answer: inside a Next.js app, `filelayer@1.0.0-alpha.5` waits on a response body cancel that Next's fetch never completes. Uploads, downloads from the file list and revoking a link are not affected. The fix is in alpha.6, which is not on npm yet.
+
 ```sh
 npx filelayer login
 npx filelayer projects create --name my-app --region eu   # or us; the region cannot be changed later
