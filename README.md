@@ -2,7 +2,7 @@
 
 A Next.js app where each Clerk organization has its own private files. Members upload and download, share a file with someone outside through a link, take that link back at any time, and admins read who opened what.
 
-Files are handled by [Filelayer](https://filelayer.dev), an open-source TypeScript library for your users' files. It is an alpha (`filelayer@1.0.0-alpha.5`): read its [LIMITATIONS.md](https://github.com/filelayer/filelayer/blob/a1-core/packages/a1/LIMITATIONS.md) before you depend on it.
+Files are handled by [Filelayer](https://filelayer.dev), an open-source TypeScript library for your users' files. It is an alpha (`filelayer@1.0.0-alpha.6`): read its [LIMITATIONS.md](https://github.com/filelayer/filelayer/blob/a1-core/packages/a1/LIMITATIONS.md) before you depend on it.
 
 ## What it does
 
@@ -28,8 +28,6 @@ cp .env.example .env.local
 Put your Clerk development keys in `.env.local`, then choose where files live.
 
 **Filelayer Managed.** One key, no database or bucket to run. Its Free plan is open; [pricing](https://filelayer.dev/pricing) says what it includes.
-
-> **Known issue with Managed in alpha.5.** Opening a share link does not answer: inside a Next.js app, `filelayer@1.0.0-alpha.5` waits on a response body cancel that Next's fetch never completes. Uploads, downloads from the file list and revoking a link are not affected. The fix is in alpha.6, which is not on npm yet.
 
 ```sh
 npx filelayer login
