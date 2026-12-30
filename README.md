@@ -1,6 +1,6 @@
 # Next.js + Clerk + Filelayer starter
 
-A Next.js app where each Clerk organization has its own private files. Members upload and download, share a file with someone outside through a link, take that link back at any time, and admins read who opened what.
+A Next.js app where each Clerk organization has its own private files. Members upload and download, share a file with someone outside through a link, take that link back at any time, and admins see which member, or which share link, opened each file.
 
 Files are handled by [Filelayer](https://filelayer.dev), an open-source TypeScript library for your users' files. It is an alpha (`filelayer@1.0.0-alpha.6`): read its [LIMITATIONS.md](https://github.com/filelayer/filelayer/blob/a1-core/packages/a1/LIMITATIONS.md) before you depend on it.
 
@@ -81,7 +81,7 @@ The button above deploys the starter with Filelayer Managed. It asks for three v
 |---|---|
 | `lib/filelayer.ts` | Who is asking, and where files live |
 | `lib/demo.ts` | The limits `DEMO=1` turns on |
-| `lib/public-url.ts` | The address used in share links |
+| `lib/public-url.ts` | The app's public address: share links, and where changes are accepted from |
 | `app/api/filelayer/[...path]/route.ts` | Filelayer's handler: every file route |
 | `app/files-panel.tsx` | The browser side: upload, list, links, record of access |
 | `proxy.ts` | Clerk on every request, except the cleanup route |
