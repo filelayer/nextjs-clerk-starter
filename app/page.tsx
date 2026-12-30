@@ -10,7 +10,7 @@ export default async function Home() {
       <section className="space-y-3">
         <h1 className="text-2xl font-semibold">Private files for each organization</h1>
         <p>Sign in, create an organization and upload a file. Only members of that organization see it.</p>
-        <p>Share a file with someone outside through a link, take the link back at any time, and read who opened what.</p>
+        <p>Share a file with someone outside through a link, take the link back at any time, and see which member or which link opened each file.</p>
       </section>
     );
   }
