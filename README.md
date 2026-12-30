@@ -6,7 +6,7 @@ Files are handled by [Filelayer](https://filelayer.dev), an open-source TypeScri
 
 ## What it does
 
-- Upload from the browser straight to storage, with progress. A file is visible to the whole organization, or only to the person who uploaded it.
+- Upload from the browser with progress. With Managed or your own bucket the bytes go straight to storage; with the local development folder they go through the app. A file is visible to the whole organization, or only to the person who uploaded it.
 - Download through a short-lived URL.
 - Share links that expire in 7 days and can be revoked one by one. A revoked link stops working on the next request.
 - Trash instead of delete.
@@ -34,7 +34,7 @@ Put your Clerk development keys in `.env.local`, then choose where files live.
 ```sh
 npx filelayer login
 npx filelayer projects create --name my-app --region eu   # or us; the region cannot be changed later
-npx filelayer keys create                                 # writes FILELAYER_API_KEY to .env, never shows it
+npx filelayer keys create <projectId>                     # the id projects create printed; writes FILELAYER_API_KEY to .env, never shows it
 npm run dev
 ```
 
