@@ -62,12 +62,14 @@ npx filelayer prove_isolation --baseUrl http://localhost:3000
 - Run `npm run migrate` before the app starts (on Vercel, `npm run migrate && next build` as the build command). Requests never migrate. Not needed with Managed.
 - Set `CRON_SECRET` and call `/api/cron/filelayer-jobs` once a day with `Authorization: Bearer <CRON_SECRET>`, to purge the trash and remove abandoned uploads. On Vercel, the `vercel.json` in this repository does it, once a day in the 04:00 UTC hour (within that hour on the Hobby plan); Vercel sends the `CRON_SECRET` you set as that header. With Filelayer Managed (`FILELAYER_API_KEY` set) none of this is needed: the service runs the cleanup every hour, and the route answers 204 without doing anything.
 - Set `FILELAYER_PUBLIC_URL` to the address people reach the app at.
+- For a public demo, set `DEMO=1`: files up to 1 MiB, and share links that last one day at most. Any other value leaves those limits off and logs one line saying so.
 
 ## Where things are
 
 | | |
 |---|---|
 | `lib/filelayer.ts` | Who is asking, and where files live |
+| `lib/demo.ts` | The limits `DEMO=1` turns on |
 | `app/api/filelayer/[...path]/route.ts` | Filelayer's handler: every file route |
 | `app/files-panel.tsx` | The browser side: upload, list, links, record of access |
 | `proxy.ts` | Clerk on every request, except the cleanup route |
