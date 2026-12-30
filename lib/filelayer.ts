@@ -1,6 +1,7 @@
 import { filelayer, s3, disk } from "filelayer";
 import { Pool } from "pg";
 import { auth } from "@clerk/nextjs/server";
+import { demoSettings } from "./demo";
 
 // Clerk's default organization roles, mapped to Filelayer's. A Clerk role that is not
 // here gets no access (role null). Map a custom role to give one, as "org:viewer": "viewer".
@@ -32,9 +33,12 @@ function storage() {
   return disk(".data/files");
 }
 
+const settings = demoSettings();
+
 export const fl = process.env.FILELAYER_API_KEY
-  ? filelayer({ resolveActor })
+  ? filelayer({ resolveActor, settings })
   : filelayer({
+      settings,
       database: new Pool({ connectionString: process.env.DATABASE_URL }),
       storage: storage(),
       publicUrl: process.env.FILELAYER_PUBLIC_URL,
