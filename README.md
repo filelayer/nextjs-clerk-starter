@@ -4,6 +4,8 @@ A Next.js app where each Clerk organization has its own private files. Members u
 
 Files are handled by [Filelayer](https://filelayer.dev), an open-source TypeScript library for your users' files. It is an alpha (`filelayer@1.0.0-alpha.6`): read its [LIMITATIONS.md](https://github.com/filelayer/filelayer/blob/a1-core/packages/a1/LIMITATIONS.md) before you depend on it.
 
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Ffilelayer%2Fnextjs-clerk-starter&env=FILELAYER_API_KEY,NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY,CLERK_SECRET_KEY&envDescription=A%20Filelayer%20Managed%20key%20and%20the%20keys%20of%20a%20Clerk%20application%20with%20Organizations%20turned%20on.&envLink=https%3A%2F%2Fgithub.com%2Ffilelayer%2Fnextjs-clerk-starter%23deploy-on-vercel&project-name=filelayer-clerk-starter&repository-name=filelayer-clerk-starter)
+
 ## What it does
 
 - Upload from the browser with progress. With Managed or your own bucket the bytes go straight to storage; with the local development folder they go through the app. A file is visible to the whole organization, or only to the person who uploaded it.
@@ -61,8 +63,17 @@ npx filelayer prove_isolation --baseUrl http://localhost:3000
 
 - Run `npm run migrate` before the app starts (on Vercel, `npm run migrate && next build` as the build command). Requests never migrate. Not needed with Managed.
 - Set `CRON_SECRET` and call `/api/cron/filelayer-jobs` once a day with `Authorization: Bearer <CRON_SECRET>`, to purge the trash and remove abandoned uploads. On Vercel, the `vercel.json` in this repository does it, once a day in the 04:00 UTC hour (within that hour on the Hobby plan); Vercel sends the `CRON_SECRET` you set as that header. With Filelayer Managed (`FILELAYER_API_KEY` set) none of this is needed: the service runs the cleanup every hour, and the route answers 204 without doing anything.
-- Set `FILELAYER_PUBLIC_URL` to the address people reach the app at.
+- Set `FILELAYER_PUBLIC_URL` to the address people reach the app at. On Vercel it can stay unset: see below.
 - For a public demo, set `DEMO=1`: files up to 1 MiB, and share links that last one day at most. Any other value leaves those limits off and logs one line saying so.
+
+### Deploy on Vercel
+
+The button above deploys the starter with Filelayer Managed. It asks for three values:
+
+- `FILELAYER_API_KEY`: create a project and a key first, with `npx filelayer login`, `npx filelayer projects create` and `npx filelayer keys create <projectId>` as in [Run it](#run-it).
+- `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY`: from a Clerk application with Organizations turned on.
+
+`FILELAYER_PUBLIC_URL` can stay unset there: the starter then uses the project's production domain, which Vercel gives it as `VERCEL_PROJECT_PRODUCTION_URL`. Uploads and other changes are accepted only from that address, so a preview deployment refuses them until you add its address to `FILELAYER_ALLOWED_ORIGINS` (comma-separated). If people reach the app at another domain, set `FILELAYER_PUBLIC_URL` to it.
 
 ## Where things are
 
@@ -70,6 +81,7 @@ npx filelayer prove_isolation --baseUrl http://localhost:3000
 |---|---|
 | `lib/filelayer.ts` | Who is asking, and where files live |
 | `lib/demo.ts` | The limits `DEMO=1` turns on |
+| `lib/public-url.ts` | The address used in share links |
 | `app/api/filelayer/[...path]/route.ts` | Filelayer's handler: every file route |
 | `app/files-panel.tsx` | The browser side: upload, list, links, record of access |
 | `proxy.ts` | Clerk on every request, except the cleanup route |
