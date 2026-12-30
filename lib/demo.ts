@@ -1,5 +1,5 @@
 // DEMO=1 is for a public demo: files up to 1 MiB, and share links that last one day at most.
-// Read once, when the server starts. Without DEMO=1, Filelayer's defaults apply.
+// Read once, when lib/filelayer.ts is first loaded. Without DEMO=1, Filelayer's defaults apply.
 // Any other non-empty value (DEMO=true, DEMO=yes) leaves the limits off, and says so in one line.
 export function demoSettings(
   env: Record<string, string | undefined> = process.env,
