@@ -1,6 +1,17 @@
 // CI smoke: the built app answers, and the file routes refuse a request without a session
 // at once instead of hanging. No network beyond this machine; the env holds placeholders only.
 import { spawn } from "node:child_process";
+import { deepStrictEqual } from "node:assert";
+import { demoSettings } from "../lib/demo.ts";
+
+// DEMO: the limits apply with DEMO=1 and only then; any other non-empty value warns once.
+const caps = { maxUploadBytes: 1048576, linkLifetimeDefault: "1d", linkLifetimeMax: "1d" };
+for (const [env, want, warns] of [[{}, undefined, 0], [{ DEMO: "" }, undefined, 0], [{ DEMO: "1" }, caps, 0], [{ DEMO: "true" }, undefined, 1], [{ DEMO: "0" }, undefined, 1]]) {
+  const lines = [];
+  deepStrictEqual(demoSettings(env, (l) => lines.push(l)), want, `demoSettings(${JSON.stringify(env)})`);
+  deepStrictEqual(lines.length, warns, `warnings for ${JSON.stringify(env)}`);
+}
+console.log("smoke: DEMO settings ok");
 
 const port = 3100;
 const base = `http://127.0.0.1:${port}`;
