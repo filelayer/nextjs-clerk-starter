@@ -6,12 +6,15 @@ import { demoSettings } from "../lib/demo.ts";
 import { publicUrl } from "../lib/public-url.ts";
 
 // DEMO: the limits apply with DEMO=1 and only then; any other non-empty value warns once.
-const caps = { maxUploadBytes: 1048576, linkLifetimeDefault: "1d", linkLifetimeMax: "1d" };
+const caps = { maxUploadBytes: 1048576, linkLifetimeDefault: "1d", linkLifetimeMax: "1d", trashRetention: "1d" };
 for (const [env, want, warns] of [[{}, undefined, 0], [{ DEMO: "" }, undefined, 0], [{ DEMO: "1" }, caps, 0], [{ DEMO: "true" }, undefined, 1], [{ DEMO: "0" }, undefined, 1]]) {
   const lines = [];
   deepStrictEqual(demoSettings(env, (l) => lines.push(l)), want, `demoSettings(${JSON.stringify(env)})`);
   deepStrictEqual(lines.length, warns, `warnings for ${JSON.stringify(env)}`);
 }
+// Deleted files leave the demo's trash after one day; without DEMO the default stays.
+deepStrictEqual(demoSettings({ DEMO: "1" })?.trashRetention, "1d", "DEMO=1 trashRetention");
+deepStrictEqual(demoSettings({})?.trashRetention, undefined, "no DEMO, no trashRetention");
 console.log("smoke: DEMO settings ok");
 
 // The public address: FILELAYER_PUBLIC_URL first, then Vercel's production domain, else none.
