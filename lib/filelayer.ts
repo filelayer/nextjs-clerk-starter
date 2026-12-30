@@ -2,6 +2,7 @@ import { filelayer, s3, disk } from "filelayer";
 import { Pool } from "pg";
 import { auth } from "@clerk/nextjs/server";
 import { demoSettings } from "./demo";
+import { publicUrl as appPublicUrl } from "./public-url";
 
 // Clerk's default organization roles, mapped to Filelayer's. A Clerk role that is not
 // here gets no access (role null). Map a custom role to give one, as "org:viewer": "viewer".
@@ -35,13 +36,15 @@ function storage() {
 
 const settings = demoSettings();
 
+const publicUrl = appPublicUrl();
+
 export const fl = process.env.FILELAYER_API_KEY
-  ? filelayer({ resolveActor, settings })
+  ? filelayer({ resolveActor, settings, publicUrl })
   : filelayer({
       settings,
       database: new Pool({ connectionString: process.env.DATABASE_URL }),
       storage: storage(),
-      publicUrl: process.env.FILELAYER_PUBLIC_URL,
+      publicUrl,
       // Migrated in the deploy step (npm run migrate), never on a request.
       migrations: "deploy",
       resolveActor,
