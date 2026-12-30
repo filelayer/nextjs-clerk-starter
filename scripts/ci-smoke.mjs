@@ -3,6 +3,7 @@
 import { spawn } from "node:child_process";
 import { deepStrictEqual } from "node:assert";
 import { demoSettings } from "../lib/demo.ts";
+import { publicUrl } from "../lib/public-url.ts";
 
 // DEMO: the limits apply with DEMO=1 and only then; any other non-empty value warns once.
 const caps = { maxUploadBytes: 1048576, linkLifetimeDefault: "1d", linkLifetimeMax: "1d" };
@@ -12,6 +13,12 @@ for (const [env, want, warns] of [[{}, undefined, 0], [{ DEMO: "" }, undefined, 
   deepStrictEqual(lines.length, warns, `warnings for ${JSON.stringify(env)}`);
 }
 console.log("smoke: DEMO settings ok");
+
+// The public address: FILELAYER_PUBLIC_URL first, then Vercel's production domain, else none.
+for (const [env, want] of [[{}, undefined], [{ VERCEL_PROJECT_PRODUCTION_URL: "demo.example.com" }, "https://demo.example.com"], [{ FILELAYER_PUBLIC_URL: "https://files.example.com", VERCEL_PROJECT_PRODUCTION_URL: "demo.example.com" }, "https://files.example.com"], [{ FILELAYER_PUBLIC_URL: "", VERCEL_PROJECT_PRODUCTION_URL: "demo.example.com" }, "https://demo.example.com"]]) {
+  deepStrictEqual(publicUrl(env), want, `publicUrl(${JSON.stringify(env)})`);
+}
+console.log("smoke: public URL ok");
 
 const port = 3100;
 const base = `http://127.0.0.1:${port}`;
