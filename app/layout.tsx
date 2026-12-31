@@ -30,7 +30,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           </header>
           <main className="mx-auto w-full max-w-4xl flex-1 px-6 py-8">
             {/* The pages read the session, so they render on request, inside Suspense. */}
-            <Suspense fallback={<p className="text-sm opacity-70">Loading...</p>}>{children}</Suspense>
+            <Suspense fallback={<p className="text-sm opacity-70">Loading…</p>}>{children}</Suspense>
           </main>
         </ClerkProvider>
       </body>
