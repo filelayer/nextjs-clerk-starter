@@ -55,7 +55,7 @@ export function FilesPanel({ canReadAudit, sweeps = false }: { canReadAudit: boo
     <div className="space-y-8">
       <section className="space-y-3">
         <h1 className="text-2xl font-semibold">Files of this organization</h1>
-        {sweeps && <p className="text-sm opacity-70">This is a public demo: your files move to the trash after 24 hours and are deleted within about three days, as long as you are still a member of this organization.</p>}
+        {sweeps && <p className="text-sm opacity-70">This is a public demo: once a day, files at least 24 hours old are moved to the trash and then deleted. That usually takes two to three days from upload, and can take longer. While you are a member of this organization, this includes your files.</p>}
         <div className="flex flex-wrap items-center gap-3">
           <input type="file" onChange={(e) => void upload(e.currentTarget)} className="text-sm" />
           <label className="text-sm">
