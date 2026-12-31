@@ -2,7 +2,8 @@
 // Filelayer. Imported by scripts/ci-smoke.mjs, so CI runs it on Node 22 and 26.
 import { deepStrictEqual, strictEqual, ok } from "node:assert";
 import { cronResponse, sweepMode } from "../lib/cron.ts";
-import { sweep, SWEEP_MAX_AGE_MS } from "../lib/demo-sweep.ts";
+import { readFileSync } from "node:fs";
+import { sweep, SWEEP_BUDGET_MS, SWEEP_LIMIT, SWEEP_MAX_AGE_MS } from "../lib/demo-sweep.ts";
 
 // --- the route: who gets in, and what runs ---
 const calls = [];
@@ -150,5 +151,38 @@ const files = () => [
   const r = await sweep(deps(s, { trash: async (a, id) => { if (id === "f01") throw Object.assign(new Error("x"), { code: "unavailable" }); return s.trash(a, id); } }), { mode: "on" });
   strictEqual(r.failed, 1);
   strictEqual(r.moved, 6);
+}
+// The defaults, with no options: the cap is SWEEP_LIMIT and the budget SWEEP_BUDGET_MS, so the figures
+// checked against the README below are the ones a pass really uses.
+{
+  const many = Array.from({ length: SWEEP_LIMIT + 1 }, (_, i) => ({ id: `m${String(i).padStart(4, "0")}`, workspace: "o2", uploadedBy: "u4", access: "workspace", createdAt: old }));
+  const s = store(many);
+  const r = await sweep(deps(s), { mode: "on" });
+  strictEqual(r.moved, SWEEP_LIMIT, "default cap: SWEEP_LIMIT moved");
+  strictEqual(r.pending, 1, "default cap: one left");
+  strictEqual(r.pendingComplete, true);
+  // A clock one millisecond short of the budget lets the pass finish; one at the budget stops it at once.
+  const clock = (later) => { let first = true; return () => (first ? ((first = false), T) : T + later); };
+  const inTime = await sweep(deps(store(files()), { now: clock(SWEEP_BUDGET_MS - 1) }), { mode: "on" });
+  strictEqual(inTime.pendingComplete, true, "default budget: 1 ms short of SWEEP_BUDGET_MS finishes");
+  strictEqual(inTime.moved, 7);
+  const late = await sweep(deps(store(files()), { now: clock(SWEEP_BUDGET_MS) }), { mode: "on" });
+  strictEqual(late.pendingComplete, false, "default budget: SWEEP_BUDGET_MS stops the pass");
+  strictEqual(late.moved, 0);
+}
+// The figures a reader is told, held to the code: README (cap, time, age), the page's notice (age), and
+// the route's maxDuration, which has to leave room after the budget.
+{
+  const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+  const readme = read("README.md");
+  const figures = /moves at most (\d+) files a run and stops after (\d+) seconds/.exec(readme);
+  ok(figures, "README: the sentence with the cap and the time is gone or reworded; update this check with it");
+  strictEqual(Number(figures[1]), SWEEP_LIMIT, "README cap is SWEEP_LIMIT");
+  strictEqual(Number(figures[2]) * 1000, SWEEP_BUDGET_MS, "README time is SWEEP_BUDGET_MS");
+  const hours = SWEEP_MAX_AGE_MS / 3_600_000;
+  ok(readme.includes(`every file older than ${hours} hours`), `README: "every file older than ${hours} hours"`);
+  ok(read("app/files-panel.tsx").includes(`files at least ${hours} hours old`), `page notice: "files at least ${hours} hours old"`);
+  const max = /export const maxDuration = (\d+);/.exec(read("app/api/cron/filelayer-jobs/route.ts"));
+  ok(max && Number(max[1]) * 1000 > SWEEP_BUDGET_MS, "route maxDuration leaves room after the sweep budget");
 }
 console.log("smoke: demo sweep ok");

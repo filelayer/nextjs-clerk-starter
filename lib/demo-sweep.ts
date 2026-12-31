@@ -47,7 +47,10 @@ export type SweepResult = {
   perWorkspace: number[];
 };
 
+// The README states these three figures, and scripts/demo-sweep-check.mjs holds it to them.
 export const SWEEP_LIMIT = 200;
+
+export const SWEEP_BUDGET_MS = 45_000;
 
 export const SWEEP_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
@@ -58,7 +61,7 @@ export async function sweep(deps: SweepDeps, options: SweepOptions): Promise<Swe
   const now = deps.now ?? Date.now;
   const start = now();
   const limit = options.limit ?? SWEEP_LIMIT;
-  const budgetMs = options.budgetMs ?? 45_000;
+  const budgetMs = options.budgetMs ?? SWEEP_BUDGET_MS;
   const cutoff = start - (options.maxAgeMs ?? SWEEP_MAX_AGE_MS);
   const result: SweepResult = { mode: options.mode, workspaces: 0, reviewed: 0, matched: 0, moved: 0, alreadyGone: 0, failed: 0, pending: 0, pendingComplete: true, more: false, perWorkspace: [] };
   // Out of time: everything stops, and pending is only what was counted so far.
