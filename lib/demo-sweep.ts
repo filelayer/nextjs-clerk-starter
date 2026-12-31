@@ -13,7 +13,8 @@
 // is what watches for them.
 //
 // Dry unless told otherwise: mode "on" moves files, "dry" only counts. At most `limit` files a pass, and
-// it stops before `budgetMs`; either way it says more: true and the next pass goes on.
+// it stops before `budgetMs`; either way it says more: true and the next pass goes on. Past the cap it
+// keeps listing, within the budget, only to count what is left (pending).
 
 export type Role = "viewer" | "member" | "admin" | "owner";
 export type Actor = { user: string; workspace: string; role: Role };
@@ -38,6 +39,10 @@ export type SweepResult = {
   moved: number;
   alreadyGone: number;
   failed: number;
+  // Old files found past the cap, left for the next pass. pendingComplete false: the time budget ran out
+  // before the count finished, so pending is only a floor.
+  pending: number;
+  pendingComplete: boolean;
   more: boolean;
   perWorkspace: number[];
 };
@@ -55,14 +60,15 @@ export async function sweep(deps: SweepDeps, options: SweepOptions): Promise<Swe
   const limit = options.limit ?? SWEEP_LIMIT;
   const budgetMs = options.budgetMs ?? 45_000;
   const cutoff = start - (options.maxAgeMs ?? SWEEP_MAX_AGE_MS);
-  const result: SweepResult = { mode: options.mode, workspaces: 0, reviewed: 0, matched: 0, moved: 0, alreadyGone: 0, failed: 0, more: false, perWorkspace: [] };
-  const stop = () => {
-    if (result.matched >= limit || now() - start >= budgetMs) result.more = true;
-    return result.more;
+  const result: SweepResult = { mode: options.mode, workspaces: 0, reviewed: 0, matched: 0, moved: 0, alreadyGone: 0, failed: 0, pending: 0, pendingComplete: true, more: false, perWorkspace: [] };
+  // Out of time: everything stops, and pending is only what was counted so far.
+  const outOfTime = () => {
+    if (now() - start >= budgetMs) result.pendingComplete = false;
+    return !result.pendingComplete;
   };
 
   for await (const workspace of deps.organizations()) {
-    if (stop()) break;
+    if (outOfTime()) break;
     result.workspaces++;
     let inWorkspace = 0;
     // All the members first: the first admin or owner takes the files of uploaders not among them.
@@ -71,19 +77,24 @@ export async function sweep(deps: SweepDeps, options: SweepOptions): Promise<Swe
     const withRole = new Set(roster.map((m) => m.user));
     const steward = roster.find((m) => m.role === "admin" || m.role === "owner")?.user;
     for (const member of roster) {
-      if (stop()) break;
+      if (outOfTime()) break;
       const actor: Actor = { user: member.user, workspace, role: member.role };
       const takesOrphans = member.user === steward;
       let cursor: string | undefined;
       do {
-        if (stop()) break;
+        if (outOfTime()) break;
         const page = await deps.list(actor, cursor);
         cursor = page.nextCursor ?? undefined;
         for (const file of page.files) {
           result.reviewed++;
           const mine = file.uploadedBy === member.user || (takesOrphans && (file.uploadedBy === null || !withRole.has(file.uploadedBy)));
           if (!mine || Date.parse(file.createdAt) >= cutoff) continue;
-          if (stop()) break;
+          if (outOfTime()) break;
+          // Past the cap: counted for the next pass, not moved.
+          if (result.matched >= limit) {
+            result.pending++;
+            continue;
+          }
           result.matched++;
           inWorkspace++;
           if (options.mode !== "on") continue;
@@ -95,9 +106,10 @@ export async function sweep(deps: SweepDeps, options: SweepOptions): Promise<Swe
             else result.failed++;
           }
         }
-      } while (cursor && !result.more);
+      } while (cursor && result.pendingComplete);
     }
     result.perWorkspace.push(inWorkspace);
   }
+  result.more = result.pending > 0 || !result.pendingComplete;
   return result;
 }

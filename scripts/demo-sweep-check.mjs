@@ -95,7 +95,7 @@ const files = () => [
 {
   const s = store(files());
   const r = await sweep(deps(s), { mode: "dry" });
-  deepStrictEqual({ ...r }, { mode: "dry", workspaces: 2, reviewed: r.reviewed, matched: 7, moved: 0, alreadyGone: 0, failed: 0, more: false, perWorkspace: [6, 1] });
+  deepStrictEqual({ ...r }, { mode: "dry", workspaces: 2, reviewed: r.reviewed, matched: 7, moved: 0, alreadyGone: 0, failed: 0, pending: 0, pendingComplete: true, more: false, perWorkspace: [6, 1] });
   strictEqual(s.trashed.size, 0, "dry moves nothing");
 }
 // On: own files older than a day, and the first admin takes what members with a role did not upload.
@@ -114,9 +114,14 @@ const files = () => [
   const r = await sweep(deps(s), { mode: "on", limit: 2 });
   strictEqual(r.moved, 2);
   strictEqual(r.more, true, "limit reached: more");
+  // What is left is counted for the log: the 5 other old files, fully counted within the budget.
+  strictEqual(r.pending, 5, "limit reached: pending counts what is left");
+  strictEqual(r.pendingComplete, true);
+  strictEqual(s.trashed.size, 2, "counting past the cap moves nothing");
   const r2 = await sweep(deps(s), { mode: "on" });
   strictEqual(r.moved + r2.moved, 7, "the next pass takes the rest");
   strictEqual(r2.more, false);
+  strictEqual(r2.pending, 0);
 }
 // The time budget, with a clock that moves 1 s at every read: stops, says more, and the rest stays.
 {
@@ -124,6 +129,7 @@ const files = () => [
   let t = T;
   const r = await sweep(deps(s, { now: () => (t += 1000) }), { mode: "on", budgetMs: 4000 });
   strictEqual(r.more, true, "budget spent: more");
+  strictEqual(r.pendingComplete, false, "budget spent: the count of what is left is only a floor");
   ok(r.moved < 7, "budget spent: not everything moved");
   strictEqual(r.failed, 0);
 }
