@@ -2,6 +2,10 @@
 
 This is the Next.js + Clerk + Filelayer starter: a Next.js app where each Clerk organization has its own private files, with share links you can take back and a record of who opened what. Files are handled by Filelayer, an open-source TypeScript library for your users' files.
 
+## The Codespace section says Organizations start turned off (unreleased)
+
+The application `clerk:init` creates has Organizations turned off. In a codespace on 31 December 2026, Clerk asked to turn them on after sign-up, and one click did it and created "My Organization". The section "Open in a Codespace" now says so.
+
 ## The Codespace configuration, fixed (unreleased)
 
 The image was named by a tag and a digest together, the form the check in `scripts/codespaces-check.mjs` asked for. On 31 December 2026 a codespace of the Supabase starter, with the same image string and also a Docker feature named the same way, opened in recovery mode. The feature was what failed; for the image, its creation log said the name "could not be parsed", and whether that alone stops a codespace was not seen. The image is now named by its digest alone, which still pins it, with its version in a comment, and the check asks for the digest alone.
