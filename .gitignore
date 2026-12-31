@@ -47,3 +47,6 @@ next-env.d.ts
 
 # local test material
 /.test/
+
+# Clerk's record of an application created by `npm run clerk:init` (scripts/clerk-init.mjs)
+/.clerk/

@@ -5,6 +5,7 @@ import { deepStrictEqual } from "node:assert";
 import { demoSettings } from "../lib/demo.ts";
 import { publicUrl } from "../lib/public-url.ts";
 await import("./demo-sweep-check.mjs");
+await import("./codespaces-check.mjs");
 
 // DEMO: the limits apply with DEMO=1 and only then; any other non-empty value warns once.
 const caps = { maxUploadBytes: 1048576, linkLifetimeDefault: "1d", linkLifetimeMax: "1d", trashRetention: "1d" };
@@ -56,4 +57,30 @@ for (const [path, expected] of checks) {
     failed++;
   }
 }
-stop(failed ? 1 : 0);
+server.kill();
+
+// A production start without DATABASE_URL (and without FILELAYER_API_KEY) must stop with a message
+// that says what to set, not reach for a Postgres on localhost or fall back to the temporary database.
+const port2 = port + 1;
+const env2 = { ...process.env };
+delete env2.DATABASE_URL;
+delete env2.FILELAYER_API_KEY;
+let out2 = "";
+const server2 = spawn("npx", ["next", "start", "-p", String(port2)], { env: env2, stdio: ["ignore", "pipe", "pipe"] });
+server2.stdout.on("data", (d) => (out2 += d));
+server2.stderr.on("data", (d) => (out2 += d));
+let status2 = null;
+for (let i = 0; i < 60 && status2 === null; i++) {
+  try {
+    const r = await fetch(`http://127.0.0.1:${port2}/api/filelayer/files`, { redirect: "manual", signal: AbortSignal.timeout(5000) });
+    await r.body?.cancel();
+    status2 = r.status;
+  } catch { await new Promise((r) => setTimeout(r, 500)); }
+}
+await new Promise((r) => setTimeout(r, 300));
+server2.kill();
+const said = out2.includes("Set DATABASE_URL (or FILELAYER_API_KEY)");
+const ok2 = status2 === 500 && said;
+console.log(`smoke: production start without DATABASE_URL: ${status2}, message ${said ? "printed" : "missing"} ${ok2 ? "ok" : "FAIL"}`);
+if (!ok2) failed++;
+process.exit(failed ? 1 : 0);

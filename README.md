@@ -1,5 +1,7 @@
 # Next.js + Clerk + Filelayer starter
 
+The repository has a [GitHub Codespace](https://codespaces.new/filelayer/nextjs-clerk-starter) configuration, to try it without installing anything on your machine. You need a GitHub account, and the Codespace runs on that account's Codespaces hours. Inside it, `npm run clerk:init` creates a Clerk development application with no Clerk account: see [Open in a Codespace](#open-in-a-codespace).
+
 A Next.js app where each Clerk organization has its own private files. Members upload and download, share a file with someone outside through a link, take that link back at any time, and admins see which member, or which share link, opened each file.
 
 Files are handled by [Filelayer](https://filelayer.dev), an open-source TypeScript library for your users' files. It is an alpha (`filelayer@1.0.0-alpha.6`): read its [LIMITATIONS.md](https://github.com/filelayer/filelayer/blob/a1-core/packages/a1/LIMITATIONS.md) before you depend on it.
@@ -51,6 +53,21 @@ With `S3_ENDPOINT` empty, files are kept in `.data/files` on your machine, for d
 Open http://localhost:3000, sign up, create an organization and upload a file.
 
 `npm run dev` prints the path of every request it serves, and the path of a share link (`/api/filelayer/l/...`) is the link itself: anyone who reads that output can open the file until the link stops working (revoked, expired, used up). Do not paste it into an issue or a chat. `npm start` does not print requests by default.
+
+## Open in a Codespace
+
+The [Codespace](https://codespaces.new/filelayer/nextjs-clerk-starter) installs the starter with `npm ci` and nothing more. It has no database or bucket to run: with `DATABASE_URL` and `S3_ENDPOINT` empty, the records go to a temporary database in `.data/pglite` ([PGlite](https://pglite.dev)) and the files to `.data/files`, both inside the Codespace and for development only. The page and the log say so while it lasts. A production start (`npm start`) without `DATABASE_URL` stops with a message instead.
+
+Then, in its terminal:
+
+```sh
+npm run clerk:init   # asks first, then runs npx clerk@4.8.0 init --accountless --framework next
+npm run dev
+```
+
+`clerk:init` creates a Clerk development application that belongs to no Clerk account, and writes its keys to `.env.local`. It also adds sign-in and sign-up pages under `app/`, may update `package-lock.json`, and keeps its record in `.clerk/`. `.env.local` and `.clerk/` are ignored by git, and `node scripts/ci-smoke.mjs` fails if either is ever tracked. The application stays unclaimed unless you run `npx clerk@4.8.0 auth login`, which claims it into your Clerk account. The Codespace never runs `clerk:init` by itself.
+
+Open port 3000 from the Ports tab. Keep it private, as it starts: the app's address in the Codespace is the one share links are built on, and only you can open a private port. Deleting the Codespace deletes `.env.local`, `.clerk/` and both `.data` folders with it.
 
 ## Check it
 
