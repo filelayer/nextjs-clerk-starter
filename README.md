@@ -65,7 +65,7 @@ npm run clerk:init   # asks first, then runs npx clerk@4.8.0 init --accountless 
 npm run dev
 ```
 
-`clerk:init` creates a Clerk development application that belongs to no Clerk account, and writes its keys to `.env.local`. It also adds sign-in and sign-up pages under `app/`, may update `package-lock.json`, and keeps its record in `.clerk/`. `.env.local` and `.clerk/` are ignored by git, and `node scripts/ci-smoke.mjs` fails if either is ever tracked. The application stays unclaimed unless you run `npx clerk@4.8.0 auth login`, which claims it into your Clerk account. The Codespace never runs `clerk:init` by itself.
+`clerk:init` creates a Clerk development application that belongs to no Clerk account, and writes its keys to `.env.local`. It also adds sign-in and sign-up pages under `app/`, may update `package-lock.json`, and keeps its record in `.clerk/`. `.env.local` and `.clerk/` are ignored by git, and `node scripts/ci-smoke.mjs` fails if either is ever tracked. The application stays unclaimed unless you run `npx clerk@4.8.0 auth login`, which claims it into your Clerk account. The Codespace never runs `clerk:init` by itself. The application it creates has Organizations turned off: after you sign up, Clerk asks on the page to turn them on, and one click does it and creates an organization named "My Organization".
 
 Open port 3000 from the Ports tab. Keep it private, as it starts: the app's address in the Codespace is the one share links are built on, and only you can open a private port. Deleting the Codespace deletes `.env.local`, `.clerk/` and both `.data` folders with it.
 
