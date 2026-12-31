@@ -1,7 +1,7 @@
 // Checks of the demo sweep and of the cron route's answers, with doubles only: no network, no Clerk, no
 // Filelayer. Imported by scripts/ci-smoke.mjs, so CI runs it on Node 22 and 26.
 import { deepStrictEqual, strictEqual, ok } from "node:assert";
-import { cronResponse } from "../lib/cron.ts";
+import { cronResponse, sweepMode } from "../lib/cron.ts";
 import { sweep, SWEEP_MAX_AGE_MS } from "../lib/demo-sweep.ts";
 
 // --- the route: who gets in, and what runs ---
@@ -33,6 +33,10 @@ for (const [what, env, auth, status, ran] of [
   strictEqual(r.status, status, what);
   deepStrictEqual(calls, ran, what);
 }
+// The page's notice follows sweepMode: only "on" shows it, so a dry demo does not claim to delete anything.
+for (const [env, want] of [[{}, "off"], [{ DEMO: "1" }, "off"], [{ FILELAYER_API_KEY: "k" }, "off"], [{ FILELAYER_API_KEY: "k", DEMO: "1" }, "dry"], [{ FILELAYER_API_KEY: "k", DEMO: "1", DEMO_SWEEP: "yes" }, "dry"], [{ FILELAYER_API_KEY: "k", DEMO: "1", DEMO_SWEEP: "on" }, "on"], [{ FILELAYER_API_KEY: "k", DEMO: "true", DEMO_SWEEP: "on" }, "off"]]) {
+  strictEqual(sweepMode(env), want, `sweepMode(${JSON.stringify(env)})`);
+}
 console.log("smoke: cron route answers ok");
 
 // --- the sweep, against an in-memory store with Filelayer's visibility rules ---
@@ -58,6 +62,8 @@ function store(files) {
       await null;
       const f = live.get(id);
       if (!f || trashed.has(id) || f.workspace !== a.workspace || (f.access === "private" && f.uploadedBy !== a.user)) throw Object.assign(new Error("not found"), { code: "not_found" });
+      // Only the uploader, or an admin or owner for files they can see, may move a file (spec, files.delete).
+      if (f.uploadedBy !== a.user && a.role !== "admin" && a.role !== "owner") throw Object.assign(new Error("forbidden"), { code: "forbidden" });
       trashed.add(id);
     },
   };
@@ -78,7 +84,9 @@ const files = () => [
   { id: "f04", workspace: "o1", uploadedBy: "u2", access: "private", createdAt: old },
   { id: "f05", workspace: "o1", uploadedBy: null, access: "workspace", createdAt: old },
   { id: "f06", workspace: "o1", uploadedBy: "gone", access: "private", createdAt: old }, // left the org: the LIMIT
-  { id: "f07", workspace: "o1", uploadedBy: "u3", access: "workspace", createdAt: old }, // no role: nobody acts as u3
+  { id: "f07", workspace: "o1", uploadedBy: "u3", access: "workspace", createdAt: old }, // no role: the admin takes it
+  { id: "f10", workspace: "o1", uploadedBy: "gone", access: "workspace", createdAt: old }, // left: the admin takes it
+  { id: "f11", workspace: "o1", uploadedBy: "u3", access: "private", createdAt: old }, // no role, private: the LIMIT
   { id: "f08", workspace: "o2", uploadedBy: "u4", access: "workspace", createdAt: old },
   { id: "f09", workspace: "o2", uploadedBy: "u4", access: "private", createdAt: young },
 ];
@@ -87,18 +95,18 @@ const files = () => [
 {
   const s = store(files());
   const r = await sweep(deps(s), { mode: "dry" });
-  deepStrictEqual({ ...r }, { mode: "dry", workspaces: 2, reviewed: r.reviewed, matched: 5, moved: 0, alreadyGone: 0, failed: 0, more: false, perWorkspace: [4, 1] });
+  deepStrictEqual({ ...r }, { mode: "dry", workspaces: 2, reviewed: r.reviewed, matched: 7, moved: 0, alreadyGone: 0, failed: 0, more: false, perWorkspace: [6, 1] });
   strictEqual(s.trashed.size, 0, "dry moves nothing");
 }
-// On: only own files older than a day, plus the no-uploader file for the first admin.
+// On: own files older than a day, and the first admin takes what members with a role did not upload.
 {
   const s = store(files());
   const r = await sweep(deps(s), { mode: "on" });
-  deepStrictEqual([...s.trashed].sort(), ["f01", "f02", "f04", "f05", "f08"], "on: the old own files and the no-uploader one");
-  strictEqual(r.moved, 5);
-  ok(!s.trashed.has("f06") && !s.trashed.has("f07"), "the LIMIT: files of someone nobody acts as stay");
+  deepStrictEqual([...s.trashed].sort(), ["f01", "f02", "f04", "f05", "f07", "f08", "f10"], "on: the old own files and the no-uploader one");
+  strictEqual(r.moved, 7);
+  ok(!s.trashed.has("f06") && !s.trashed.has("f11"), "the LIMIT: private files of someone nobody acts as stay");
   // An answer holds counts only.
-  ok(!/f0\d|u\d|o\d/.test(JSON.stringify(r)), "no ids in the result");
+  ok(!/f\d\d|u\d|o\d|gone/.test(JSON.stringify(r)), "no ids in the result");
 }
 // The cap: at most `limit` a pass, then more.
 {
@@ -107,7 +115,7 @@ const files = () => [
   strictEqual(r.moved, 2);
   strictEqual(r.more, true, "limit reached: more");
   const r2 = await sweep(deps(s), { mode: "on" });
-  strictEqual(r.moved + r2.moved, 5, "the next pass takes the rest");
+  strictEqual(r.moved + r2.moved, 7, "the next pass takes the rest");
   strictEqual(r2.more, false);
 }
 // The time budget, with a clock that moves 1 s at every read: stops, says more, and the rest stays.
@@ -116,7 +124,7 @@ const files = () => [
   let t = T;
   const r = await sweep(deps(s, { now: () => (t += 1000) }), { mode: "on", budgetMs: 4000 });
   strictEqual(r.more, true, "budget spent: more");
-  ok(r.moved < 5, "budget spent: not everything moved");
+  ok(r.moved < 7, "budget spent: not everything moved");
   strictEqual(r.failed, 0);
 }
 // Two passes at once over the same files: every old own file moved once; the loser counts it as already
@@ -124,8 +132,8 @@ const files = () => [
 {
   const s = store(files());
   const [a, b] = await Promise.all([sweep(deps(s), { mode: "on" }), sweep(deps(s), { mode: "on" })]);
-  deepStrictEqual([...s.trashed].sort(), ["f01", "f02", "f04", "f05", "f08"], "two at once: same set");
-  strictEqual(a.moved + b.moved, 5, "each file moved once");
+  deepStrictEqual([...s.trashed].sort(), ["f01", "f02", "f04", "f05", "f07", "f08", "f10"], "two at once: same set");
+  strictEqual(a.moved + b.moved, 7, "each file moved once");
   strictEqual(a.failed + b.failed, 0, "no failures");
   // The race was reached: one pass found files the other had just moved.
   ok(a.alreadyGone + b.alreadyGone > 0, `two at once: the race was not reached (${JSON.stringify([a, b])})`);
@@ -135,6 +143,6 @@ const files = () => [
   const s = store(files());
   const r = await sweep(deps(s, { trash: async (a, id) => { if (id === "f01") throw Object.assign(new Error("x"), { code: "unavailable" }); return s.trash(a, id); } }), { mode: "on" });
   strictEqual(r.failed, 1);
-  strictEqual(r.moved, 4);
+  strictEqual(r.moved, 6);
 }
 console.log("smoke: demo sweep ok");

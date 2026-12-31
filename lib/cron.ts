@@ -1,6 +1,13 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { SweepResult } from "./demo-sweep";
 
+// off: not a Managed demo, nothing to sweep. dry: counts only (the default). on: moves files.
+// The page shows its notice only when this is "on".
+export function sweepMode(env: Record<string, string | undefined>): "off" | "dry" | "on" {
+  if (env.DEMO !== "1" || !env.FILELAYER_API_KEY) return "off";
+  return env.DEMO_SWEEP === "on" ? "on" : "dry";
+}
+
 // What app/api/cron/filelayer-jobs answers, with its work passed in so it can be tested without a network.
 // - Managed without DEMO=1: the service runs the jobs itself, every hour; 204 and nothing else.
 // - Otherwise the request must carry Authorization: Bearer <CRON_SECRET>, or 401 and nothing runs.
@@ -13,8 +20,8 @@ export async function cronResponse(
   work: { sweep: (mode: "dry" | "on") => Promise<SweepResult>; jobs: () => Promise<Record<string, unknown>> },
 ): Promise<Response> {
   const managed = Boolean(env.FILELAYER_API_KEY);
-  const demo = env.DEMO === "1";
-  if (managed && !demo) return new Response(null, { status: 204, headers: { "x-filelayer-cron": "managed" } });
+  const mode = sweepMode(env);
+  if (managed && mode === "off") return new Response(null, { status: 204, headers: { "x-filelayer-cron": "managed" } });
   const secret = env.CRON_SECRET;
   // Compared as hashes of equal length, in constant time.
   const digest = (value: string) => createHash("sha256").update(value).digest();
@@ -24,7 +31,7 @@ export async function cronResponse(
     return new Response(null, { status: 401, headers: { "x-filelayer-cron": "refused" } });
   }
   if (managed) {
-    const result = await work.sweep(env.DEMO_SWEEP === "on" ? "on" : "dry");
+    const result = await work.sweep(mode === "on" ? "on" : "dry");
     console.log(`demo sweep: ${JSON.stringify(result)}`);
     return Response.json(result, { headers: { "x-filelayer-cron": "demo-sweep" } });
   }

@@ -3,12 +3,13 @@
 // them a day later. Nothing here deletes for good: files.delete is the trash.
 //
 // It acts as each member, on that member's own files, because an admin does not see other members'
-// private files (adminPrivateAccess "none", Filelayer's default). Files with no uploader go with the
-// organization's first admin or owner.
+// private files (adminPrivateAccess "none", Filelayer's default). The organization's first admin or owner
+// also takes every file it can see whose uploader is not a member with a role here: no uploader, someone
+// who left, or a Clerk role the app does not map.
 //
-// LIMIT: private files of someone who left the organization, of a deleted user or of a deleted
-// organization are not reached by any member this sweep can act as, so they stay; so do private files
-// with no uploader. Filelayer's weekly read of the demo project's storage (files alive past 48 hours)
+// LIMIT: private files of someone who left the organization, of a member whose role is not mapped, of a
+// deleted user or of a deleted organization are not reached by any member this sweep can act as, so they
+// stay; so do private files with no uploader. Filelayer's weekly read of the demo project's storage (files alive past 48 hours)
 // is what watches for them.
 //
 // Dry unless told otherwise: mode "on" moves files, "dry" only counts. At most `limit` files a pass, and
@@ -42,6 +43,7 @@ export type SweepResult = {
 };
 
 export const SWEEP_LIMIT = 200;
+
 export const SWEEP_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 // A file another pass (or its owner) moved first answers not_found: counted, not a failure.
@@ -63,14 +65,15 @@ export async function sweep(deps: SweepDeps, options: SweepOptions): Promise<Swe
     if (stop()) break;
     result.workspaces++;
     let inWorkspace = 0;
-    let nullsTaken = false;
-    for await (const member of deps.members(workspace)) {
+    // All the members first: the first admin or owner takes the files of uploaders not among them.
+    const roster: { user: string; role: Role }[] = [];
+    for await (const m of deps.members(workspace)) if (m.role) roster.push({ user: m.user, role: m.role });
+    const withRole = new Set(roster.map((m) => m.user));
+    const steward = roster.find((m) => m.role === "admin" || m.role === "owner")?.user;
+    for (const member of roster) {
       if (stop()) break;
-      if (!member.role) continue;
       const actor: Actor = { user: member.user, workspace, role: member.role };
-      // The first admin or owner also takes the files nobody uploaded (uploadedBy null).
-      const takeNulls = !nullsTaken && (member.role === "admin" || member.role === "owner");
-      if (takeNulls) nullsTaken = true;
+      const takesOrphans = member.user === steward;
       let cursor: string | undefined;
       do {
         if (stop()) break;
@@ -78,7 +81,7 @@ export async function sweep(deps: SweepDeps, options: SweepOptions): Promise<Swe
         cursor = page.nextCursor ?? undefined;
         for (const file of page.files) {
           result.reviewed++;
-          const mine = file.uploadedBy === member.user || (takeNulls && file.uploadedBy === null);
+          const mine = file.uploadedBy === member.user || (takesOrphans && (file.uploadedBy === null || !withRole.has(file.uploadedBy)));
           if (!mine || Date.parse(file.createdAt) >= cutoff) continue;
           if (stop()) break;
           result.matched++;

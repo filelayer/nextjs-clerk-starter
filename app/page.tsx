@@ -1,6 +1,7 @@
 import { auth } from "@clerk/nextjs/server";
 import { CreateOrganization } from "@clerk/nextjs";
 import { FilesPanel } from "./files-panel";
+import { sweepMode } from "@/lib/cron";
 
 export default async function Home() {
   const { userId, orgId, orgRole } = await auth();
@@ -26,7 +27,7 @@ export default async function Home() {
     );
   }
 
-  // DEMO=1 on Managed: files older than 24 hours are moved to the trash once a day (app/api/cron), so say so.
-  const sweeps = process.env.DEMO === "1" && Boolean(process.env.FILELAYER_API_KEY);
+  // Only when the demo sweep really moves files (DEMO=1, Managed, DEMO_SWEEP=on), the page says so.
+  const sweeps = sweepMode(process.env) === "on";
   return <FilesPanel canReadAudit={orgRole === "org:admin"} sweeps={sweeps} />;
 }
