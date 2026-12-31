@@ -1,6 +1,7 @@
 import { auth } from "@clerk/nextjs/server";
 import { CreateOrganization } from "@clerk/nextjs";
 import { FilesPanel } from "./files-panel";
+import { sweepMode } from "@/lib/cron";
 
 export default async function Home() {
   const { userId, orgId, orgRole } = await auth();
@@ -26,5 +27,7 @@ export default async function Home() {
     );
   }
 
-  return <FilesPanel canReadAudit={orgRole === "org:admin"} />;
+  // Only when the demo sweep really moves files (DEMO=1, Managed, DEMO_SWEEP=on), the page says so.
+  const sweeps = sweepMode(process.env) === "on";
+  return <FilesPanel canReadAudit={orgRole === "org:admin"} sweeps={sweeps} />;
 }

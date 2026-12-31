@@ -4,6 +4,7 @@ import { spawn } from "node:child_process";
 import { deepStrictEqual } from "node:assert";
 import { demoSettings } from "../lib/demo.ts";
 import { publicUrl } from "../lib/public-url.ts";
+await import("./demo-sweep-check.mjs");
 
 // DEMO: the limits apply with DEMO=1 and only then; any other non-empty value warns once.
 const caps = { maxUploadBytes: 1048576, linkLifetimeDefault: "1d", linkLifetimeMax: "1d", trashRetention: "1d" };

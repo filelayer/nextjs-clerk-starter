@@ -14,7 +14,7 @@ const kib = (bytes: number) => `${(bytes / 1024).toFixed(1)}\u00a0KiB`;
 
 const button = "whitespace-nowrap rounded border px-2 py-1 disabled:opacity-50";
 
-export function FilesPanel({ canReadAudit }: { canReadAudit: boolean }) {
+export function FilesPanel({ canReadAudit, sweeps = false }: { canReadAudit: boolean; sweeps?: boolean }) {
   const [files, setFiles] = useState<FileObject[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
@@ -60,6 +60,7 @@ export function FilesPanel({ canReadAudit }: { canReadAudit: boolean }) {
     <div className="space-y-8">
       <section className="space-y-3">
         <h1 className="text-2xl font-semibold">Files of this organization</h1>
+        {sweeps && <p className="text-sm opacity-70">This is a public demo: once a day, files at least 24 hours old are moved to the trash and then deleted. That usually takes two to three days from upload, and can take longer. While you are a member of this organization, this includes your files.</p>}
         <div className="flex flex-wrap items-center gap-3">
           <input type="file" aria-label="Upload a file" disabled={progress !== null} onChange={(e) => void upload(e.currentTarget)} className="text-sm" />
           <label className="text-sm">
