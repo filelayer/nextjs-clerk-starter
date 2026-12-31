@@ -69,6 +69,8 @@ npm run dev
 
 Open port 3000 from the Ports tab. Keep it private, as it starts: the app's address in the Codespace is the one share links are built on, and only you can open a private port. Deleting the Codespace deletes `.env.local`, `.clerk/` and both `.data` folders with it.
 
+In a Codespace, the port forwarding hands the app every request with the Origin `http://localhost:3000`, so the app also accepts changes from that origin there, and only there (`allowedOrigins` in `lib/public-url.ts`). A production start with a local origin in `FILELAYER_ALLOWED_ORIGINS` stops with a message.
+
 ## Check it
 
 ```sh
