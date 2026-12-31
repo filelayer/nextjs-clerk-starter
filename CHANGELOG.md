@@ -4,7 +4,7 @@ This is the Next.js + Clerk + Filelayer starter: a Next.js app where each Clerk 
 
 ## The Codespace configuration, fixed (unreleased)
 
-The image was named by a tag and a digest together, the form the check in `scripts/codespaces-check.mjs` asked for. On 31 December 2026 a codespace of the Supabase starter, configured the same way, opened in recovery mode, and its creation log said the image name "could not be parsed". The image is now named by its digest alone, which still pins it, with its version in a comment, and the check asks for the digest alone.
+The image was named by a tag and a digest together, the form the check in `scripts/codespaces-check.mjs` asked for. On 31 December 2026 a codespace of the Supabase starter, with the same image string and also a Docker feature named the same way, opened in recovery mode. The feature was what failed; for the image, its creation log said the name "could not be parsed", and whether that alone stops a codespace was not seen. The image is now named by its digest alone, which still pins it, with its version in a comment, and the check asks for the digest alone.
 
 The same codespace showed that the port forwarding hands the app every request with the Origin `http://localhost:3000`, while Filelayer accepts changes only from the app's own address, so it refused the upload as a change from another site. In a Codespace, and only there, the starter now adds that one origin to `allowedOrigins` (`lib/public-url.ts`), keeping anything set in `FILELAYER_ALLOWED_ORIGINS`. Outside a Codespace nothing changes. A production start with a local origin in `FILELAYER_ALLOWED_ORIGINS` now stops with a message. The smoke check covers each case, and that a page on another site is still refused.
 
