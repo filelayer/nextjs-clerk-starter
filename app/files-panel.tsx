@@ -9,6 +9,11 @@ const fl = createClient();
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
+// 1.5 KiB, with a no-break space so the number and its unit stay on one line.
+const kib = (bytes: number) => `${(bytes / 1024).toFixed(1)}\u00a0KiB`;
+
+const button = "whitespace-nowrap rounded border px-2 py-1 disabled:opacity-50";
+
 export function FilesPanel({ canReadAudit, sweeps = false }: { canReadAudit: boolean; sweeps?: boolean }) {
   const [files, setFiles] = useState<FileObject[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -57,7 +62,7 @@ export function FilesPanel({ canReadAudit, sweeps = false }: { canReadAudit: boo
         <h1 className="text-2xl font-semibold">Files of this organization</h1>
         {sweeps && <p className="text-sm opacity-70">This is a public demo: once a day, files at least 24 hours old are moved to the trash and then deleted. That usually takes two to three days from upload, and can take longer. While you are a member of this organization, this includes your files.</p>}
         <div className="flex flex-wrap items-center gap-3">
-          <input type="file" onChange={(e) => void upload(e.currentTarget)} className="text-sm" />
+          <input type="file" aria-label="Upload a file" disabled={progress !== null} onChange={(e) => void upload(e.currentTarget)} className="text-sm" />
           <label className="text-sm">
             Visible to{" "}
             <select value={access} onChange={(e) => setAccess(e.target.value as "workspace" | "private")} className="rounded border px-1 py-0.5">
@@ -65,9 +70,9 @@ export function FilesPanel({ canReadAudit, sweeps = false }: { canReadAudit: boo
               <option value="private">only me</option>
             </select>
           </label>
-          {progress && <span className="text-sm">Uploading {progress}</span>}
+          <span className="text-sm tabular-nums" aria-live="polite">{progress && `Uploading\u2026 ${progress}`}</span>
         </div>
-        {error && <p className="text-sm text-red-600">{error}</p>}
+        <p className="text-sm text-red-600" role="alert">{error}</p>
       </section>
 
       <ul className="divide-y divide-black/10 rounded border border-black/10 dark:divide-white/15 dark:border-white/15">
@@ -85,12 +90,20 @@ export function FilesPanel({ canReadAudit, sweeps = false }: { canReadAudit: boo
 function FileRow({ file, onChange, onError }: { file: FileObject; onChange: () => Promise<void>; onError: (m: string) => void }) {
   const [shares, setShares] = useState<Share[] | null>(null);
   const [newUrl, setNewUrl] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  // One action at a time per row: a second click on Share link would make a second link.
+  const [busy, setBusy] = useState(false);
+  // Revoking cannot be undone, so it asks once more, in place.
+  const [confirmRevoke, setConfirmRevoke] = useState<string | null>(null);
 
   async function run(action: () => Promise<unknown>) {
+    setBusy(true);
     try {
       await action();
     } catch (e) {
       onError(message(e));
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -102,11 +115,11 @@ function FileRow({ file, onChange, onError }: { file: FileObject; onChange: () =
         <div>
           <div className="font-medium">{file.name}</div>
           <div className="text-xs opacity-70">
-            {(file.size / 1024).toFixed(1)} KB · {file.access === "private" ? "only the uploader" : "the organization"} · {new Date(file.createdAt).toLocaleString()}
+            {kib(file.size)} · {file.access === "private" ? "only the uploader" : "the organization"} · {new Date(file.createdAt).toLocaleString()}
           </div>
         </div>
         <div className="flex gap-2 text-sm">
-          <button className="rounded border px-2 py-1" onClick={() =>
+          <button className={button} disabled={busy} onClick={() =>
               run(async () => {
                 // Same tab, not window.open: after the await it is no longer a click, and browsers block popups.
                 // The file is served as an attachment, so the page stays where it is.
@@ -117,43 +130,73 @@ function FileRow({ file, onChange, onError }: { file: FileObject; onChange: () =
             Download
           </button>
           <button
-            className="rounded border px-2 py-1"
+            className={button}
+            disabled={busy}
             onClick={() =>
               run(async () => {
                 // A link anyone can open, for 7 days, until you revoke it.
                 const share = await fl.files.share(file.id, { expiresIn: "7d" });
                 setNewUrl(share.url ?? null);
+                setCopied(false);
                 await loadShares();
               })
             }
           >
             Share link
           </button>
-          <button className="rounded border px-2 py-1" onClick={loadShares}>
+          <button className={button} disabled={busy} onClick={loadShares}>
             Links
           </button>
-          <button className="rounded border px-2 py-1" onClick={() => run(async () => { await fl.files.delete(file.id); await onChange(); })}>
+          {/* Trash keeps the file until it is purged, so this needs no second question. */}
+          <button className={button} disabled={busy} onClick={() => run(async () => { await fl.files.delete(file.id); await onChange(); })}>
             Move to trash
           </button>
         </div>
       </div>
       {newUrl && (
-        <p className="break-all text-xs">
-          New link, shown only now: <a className="underline" href={newUrl} target="_blank" rel="noreferrer">{newUrl}</a>
+        <p className="flex flex-wrap items-center gap-2 text-xs">
+          <span>New link, shown only now:</span>
+          <a className="break-all underline" href={newUrl} target="_blank" rel="noreferrer" translate="no">{newUrl}</a>
+          <button
+            className={button}
+            onClick={() =>
+              navigator.clipboard.writeText(newUrl).then(
+                () => setCopied(true),
+                (e) => onError(message(e)),
+              )
+            }
+          >
+            {copied ? "Copied" : "Copy"}
+          </button>
         </p>
       )}
       {shares && (
         <ul className="space-y-1 text-xs">
           {shares.length === 0 && <li className="opacity-70">No links.</li>}
           {shares.map((s) => (
-            <li key={s.id} className="flex items-center gap-2">
-              <span>
-                {s.id} · {s.active ? `active until ${s.expiresAt ? new Date(s.expiresAt).toLocaleString() : "revoked"}` : "not active"} · {s.downloadCount} downloads
+            <li key={s.id} className="flex flex-wrap items-center gap-2">
+              <span className="tabular-nums">
+                <span translate="no">{s.id}</span> · {s.active ? `active until ${s.expiresAt ? new Date(s.expiresAt).toLocaleString() : "revoked"}` : "not active"} · {s.downloadCount} downloads
               </span>
-              {s.active && (
-                <button className="rounded border px-1" onClick={() => run(async () => { await fl.files.unshare(s.id); await loadShares(); })}>
+              {s.active && confirmRevoke !== s.id && (
+                <button className={button} disabled={busy} onClick={() => setConfirmRevoke(s.id)}>
                   Revoke
                 </button>
+              )}
+              {s.active && confirmRevoke === s.id && (
+                <>
+                  <span>Anyone holding the link loses access. Revoke?</span>
+                  <button
+                    className={button}
+                    disabled={busy}
+                    onClick={() => run(async () => { await fl.files.unshare(s.id); setConfirmRevoke(null); await loadShares(); })}
+                  >
+                    Yes, revoke
+                  </button>
+                  <button className={button} disabled={busy} onClick={() => setConfirmRevoke(null)}>
+                    Keep it
+                  </button>
+                </>
               )}
             </li>
           ))}
@@ -167,12 +210,17 @@ function FileRow({ file, onChange, onError }: { file: FileObject; onChange: () =
 function AuditPanel() {
   const [events, setEvents] = useState<AuditEvent[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
 
   async function load() {
+    setLoading(true);
     try {
       setEvents((await fl.audit.list({ limit: 20 })).events);
+      setError(null);
     } catch (e) {
       setError(message(e));
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -180,13 +228,15 @@ function AuditPanel() {
     <section className="space-y-2">
       <div className="flex items-center gap-3">
         <h2 className="text-lg font-semibold">Record of access</h2>
-        <button className="rounded border px-2 py-1 text-sm" onClick={() => void load()}>
-          Show the last 20
+        <button className={`${button} text-sm`} disabled={loading} onClick={() => void load()}>
+          {loading ? "Loading\u2026" : "Show the last 20"}
         </button>
       </div>
-      {error && <p className="text-sm text-red-600">{error}</p>}
-      {events && (
-        <table className="w-full text-left text-xs">
+      <p className="text-sm text-red-600" role="alert">{error}</p>
+      {events && events.length === 0 && <p className="text-xs opacity-70">Nothing recorded yet.</p>}
+      {events && events.length > 0 && (
+        <div className="overflow-x-auto">
+        <table className="w-full text-left text-xs tabular-nums">
           <thead>
             <tr>
               <th>When</th>
@@ -203,11 +253,12 @@ function AuditPanel() {
                 <td>{e.action}</td>
                 <td>{e.decision}{e.reason ? ` (${e.reason})` : ""}</td>
                 <td>{e.external ? "another workspace" : e.actor ?? (e.shareId ? `link ${e.shareId}` : "a link")}</td>
-                <td>{e.fileId ?? (e.private ? "a private file" : "")}</td>
+                <td translate="no">{e.fileId ?? (e.private ? "a private file" : "")}</td>
               </tr>
             ))}
           </tbody>
         </table>
+        </div>
       )}
     </section>
   );
