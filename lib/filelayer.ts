@@ -4,7 +4,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { mkdirSync } from "node:fs";
 import { auth } from "@clerk/nextjs/server";
 import { demoSettings } from "./demo";
-import { publicUrl as appPublicUrl } from "./public-url";
+import { publicUrl as appPublicUrl, allowedOrigins as appAllowedOrigins } from "./public-url";
 import { databaseChoice, TEMPORARY_DATABASE_DIR, TEMPORARY_DATABASE_LINE } from "./database";
 
 // Clerk's default organization roles, mapped to Filelayer's. A Clerk role that is not
@@ -57,15 +57,17 @@ const temporaryDatabase = () => ({
 const settings = demoSettings();
 
 const publicUrl = appPublicUrl();
+const allowedOrigins = appAllowedOrigins();
 
 export const fl = process.env.FILELAYER_API_KEY
-  ? filelayer({ resolveActor, settings, publicUrl })
+  ? filelayer({ resolveActor, settings, publicUrl, allowedOrigins })
   : databaseChoice() === "temporary"
     ? filelayer({
         settings,
         database: temporaryDatabase(),
         storage: storage(),
         publicUrl,
+        allowedOrigins,
         // One process on a database of its own: the tables are created on first use.
         migrations: "auto",
         resolveActor,
@@ -75,6 +77,7 @@ export const fl = process.env.FILELAYER_API_KEY
         database: new Pool({ connectionString: process.env.DATABASE_URL }),
         storage: storage(),
         publicUrl,
+        allowedOrigins,
         // Migrated in the deploy step (npm run migrate), never on a request.
         migrations: "deploy",
         resolveActor,
