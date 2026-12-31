@@ -1,0 +1,100 @@
+// DEMO=1 on Filelayer Managed: once a day, move to the trash every file older than 24 hours, in every
+// organization of this app's Clerk instance. With trashRetention "1d" (lib/demo.ts) the trash then purges
+// them a day later. Nothing here deletes for good: files.delete is the trash.
+//
+// It acts as each member, on that member's own files, because an admin does not see other members'
+// private files (adminPrivateAccess "none", Filelayer's default). Files with no uploader go with the
+// organization's first admin or owner.
+//
+// LIMIT: private files of someone who left the organization, of a deleted user or of a deleted
+// organization are not reached by any member this sweep can act as, so they stay; so do private files
+// with no uploader. Filelayer's weekly read of the demo project's storage (files alive past 48 hours)
+// is what watches for them.
+//
+// Dry unless told otherwise: mode "on" moves files, "dry" only counts. At most `limit` files a pass, and
+// it stops before `budgetMs`; either way it says more: true and the next pass goes on.
+
+export type Role = "viewer" | "member" | "admin" | "owner";
+export type Actor = { user: string; workspace: string; role: Role };
+export type SweepFile = { id: string; uploadedBy: string | null; createdAt: string };
+
+export type SweepDeps = {
+  organizations: () => AsyncIterable<string>;
+  members: (organization: string) => AsyncIterable<{ user: string; role: Role | null }>;
+  list: (actor: Actor, cursor: string | undefined) => Promise<{ files: SweepFile[]; nextCursor: string | null }>;
+  trash: (actor: Actor, fileId: string) => Promise<void>;
+  now?: () => number;
+};
+
+export type SweepOptions = { mode: "dry" | "on"; limit?: number; budgetMs?: number; maxAgeMs?: number };
+
+// Counts only: no names, no file, user or organization ids. perWorkspace is by position (1st, 2nd...).
+export type SweepResult = {
+  mode: "dry" | "on";
+  workspaces: number;
+  reviewed: number;
+  matched: number;
+  moved: number;
+  alreadyGone: number;
+  failed: number;
+  more: boolean;
+  perWorkspace: number[];
+};
+
+export const SWEEP_LIMIT = 200;
+export const SWEEP_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+// A file another pass (or its owner) moved first answers not_found: counted, not a failure.
+const gone = (e: unknown) => (e as { code?: unknown } | null)?.code === "not_found";
+
+export async function sweep(deps: SweepDeps, options: SweepOptions): Promise<SweepResult> {
+  const now = deps.now ?? Date.now;
+  const start = now();
+  const limit = options.limit ?? SWEEP_LIMIT;
+  const budgetMs = options.budgetMs ?? 45_000;
+  const cutoff = start - (options.maxAgeMs ?? SWEEP_MAX_AGE_MS);
+  const result: SweepResult = { mode: options.mode, workspaces: 0, reviewed: 0, matched: 0, moved: 0, alreadyGone: 0, failed: 0, more: false, perWorkspace: [] };
+  const stop = () => {
+    if (result.matched >= limit || now() - start >= budgetMs) result.more = true;
+    return result.more;
+  };
+
+  for await (const workspace of deps.organizations()) {
+    if (stop()) break;
+    result.workspaces++;
+    let inWorkspace = 0;
+    let nullsTaken = false;
+    for await (const member of deps.members(workspace)) {
+      if (stop()) break;
+      if (!member.role) continue;
+      const actor: Actor = { user: member.user, workspace, role: member.role };
+      // The first admin or owner also takes the files nobody uploaded (uploadedBy null).
+      const takeNulls = !nullsTaken && (member.role === "admin" || member.role === "owner");
+      if (takeNulls) nullsTaken = true;
+      let cursor: string | undefined;
+      do {
+        if (stop()) break;
+        const page = await deps.list(actor, cursor);
+        cursor = page.nextCursor ?? undefined;
+        for (const file of page.files) {
+          result.reviewed++;
+          const mine = file.uploadedBy === member.user || (takeNulls && file.uploadedBy === null);
+          if (!mine || Date.parse(file.createdAt) >= cutoff) continue;
+          if (stop()) break;
+          result.matched++;
+          inWorkspace++;
+          if (options.mode !== "on") continue;
+          try {
+            await deps.trash(actor, file.id);
+            result.moved++;
+          } catch (e) {
+            if (gone(e)) result.alreadyGone++;
+            else result.failed++;
+          }
+        }
+      } while (cursor && !result.more);
+    }
+    result.perWorkspace.push(inWorkspace);
+  }
+  return result;
+}

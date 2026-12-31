@@ -62,9 +62,10 @@ npx filelayer prove_isolation --baseUrl http://localhost:3000
 ## Deploy
 
 - Run `npm run migrate` before the app starts (on Vercel, `npm run migrate && next build` as the build command). Requests never migrate. Not needed with Managed.
-- Set `CRON_SECRET` and call `/api/cron/filelayer-jobs` once a day with `Authorization: Bearer <CRON_SECRET>`, to purge the trash and remove abandoned uploads. On Vercel, the `vercel.json` in this repository does it, once a day in the 04:00 UTC hour (within that hour on the Hobby plan); Vercel sends the `CRON_SECRET` you set as that header. With Filelayer Managed (`FILELAYER_API_KEY` set) none of this is needed: the service runs the cleanup every hour, and the route answers 204 without doing anything.
+- Set `CRON_SECRET` and call `/api/cron/filelayer-jobs` once a day with `Authorization: Bearer <CRON_SECRET>`, to purge the trash and remove abandoned uploads. On Vercel, the `vercel.json` in this repository does it, once a day in the 04:00 UTC hour (within that hour on the Hobby plan); Vercel sends the `CRON_SECRET` you set as that header. With Filelayer Managed (`FILELAYER_API_KEY` set) none of this is needed: the service runs the cleanup every hour, and the route answers 204 without doing anything, unless `DEMO=1` (below).
 - Set `FILELAYER_PUBLIC_URL` to the address people reach the app at. On Vercel it can stay unset: see below.
 - For a public demo, set `DEMO=1`: files up to 1 MiB, share links that last one day at most, and deleted files are purged after one day. Any other value leaves those limits off and logs one line saying so.
+  With Filelayer Managed, `DEMO=1` also makes the daily cron route move to the trash every file older than 24 hours, in every organization of your Clerk instance, and the page says so. It only counts what it would move until you also set `DEMO_SWEEP=on`; it needs `CRON_SECRET` like the self-hosted cleanup, moves at most 200 files a run and stops after 45 seconds, and the rest waits for the next day. It acts as each member on their own files, so the private files of someone who has left the organization, or of a deleted user or organization, are not reached. Use it with a Filelayer project of its own and a key that exists nowhere else: the route cannot tell which project a key belongs to.
 
 ### Deploy on Vercel
 
@@ -81,6 +82,8 @@ The button above deploys the starter with Filelayer Managed. It asks for three v
 |---|---|
 | `lib/filelayer.ts` | Who is asking, and where files live |
 | `lib/demo.ts` | The limits `DEMO=1` turns on |
+| `lib/demo-sweep.ts` | The daily demo sweep (`DEMO=1` with Managed) |
+| `lib/cron.ts` | Who the cron route lets in, and what it runs |
 | `lib/public-url.ts` | The app's public address: share links, and where changes are accepted from |
 | `app/api/filelayer/[...path]/route.ts` | Filelayer's handler: every file route |
 | `app/files-panel.tsx` | The browser side: upload, list, links, record of access |

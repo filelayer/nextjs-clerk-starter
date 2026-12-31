@@ -26,5 +26,7 @@ export default async function Home() {
     );
   }
 
-  return <FilesPanel canReadAudit={orgRole === "org:admin"} />;
+  // DEMO=1 on Managed: files older than 24 hours are moved to the trash once a day (app/api/cron), so say so.
+  const sweeps = process.env.DEMO === "1" && Boolean(process.env.FILELAYER_API_KEY);
+  return <FilesPanel canReadAudit={orgRole === "org:admin"} sweeps={sweeps} />;
 }

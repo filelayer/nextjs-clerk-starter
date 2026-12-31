@@ -1,0 +1,140 @@
+// Checks of the demo sweep and of the cron route's answers, with doubles only: no network, no Clerk, no
+// Filelayer. Imported by scripts/ci-smoke.mjs, so CI runs it on Node 22 and 26.
+import { deepStrictEqual, strictEqual, ok } from "node:assert";
+import { cronResponse } from "../lib/cron.ts";
+import { sweep, SWEEP_MAX_AGE_MS } from "../lib/demo-sweep.ts";
+
+// --- the route: who gets in, and what runs ---
+const calls = [];
+const work = { sweep: async (mode) => (calls.push(`sweep:${mode}`), { mode }), jobs: async () => (calls.push("jobs"), {}) };
+const req = (auth) => new Request("http://x/api/cron/filelayer-jobs", auth === undefined ? {} : { headers: { authorization: auth } });
+const managedDemo = { FILELAYER_API_KEY: "placeholder", DEMO: "1", CRON_SECRET: "s3cret" };
+for (const [what, env, auth, status, ran] of [
+  ["managed, no DEMO: 204, nothing runs", { FILELAYER_API_KEY: "placeholder", CRON_SECRET: "s3cret" }, undefined, 204, []],
+  ["managed+DEMO, no header", managedDemo, undefined, 401, []],
+  ["managed+DEMO, wrong secret", managedDemo, "Bearer nope", 401, []],
+  ["managed+DEMO, secret plus one character", managedDemo, "Bearer s3cretx", 401, []],
+  ["managed+DEMO, secret without Bearer", managedDemo, "s3cret", 401, []],
+  ["managed+DEMO, no CRON_SECRET set", { ...managedDemo, CRON_SECRET: undefined }, "Bearer ", 401, []],
+  ["managed+DEMO, empty CRON_SECRET", { ...managedDemo, CRON_SECRET: "" }, "Bearer ", 401, []],
+  ["managed+DEMO, right secret: dry by default", managedDemo, "Bearer s3cret", 200, ["sweep:dry"]],
+  ["DEMO_SWEEP=true is not on", { ...managedDemo, DEMO_SWEEP: "true" }, "Bearer s3cret", 200, ["sweep:dry"]],
+  ["DEMO_SWEEP=ON is not on", { ...managedDemo, DEMO_SWEEP: "ON" }, "Bearer s3cret", 200, ["sweep:dry"]],
+  ["DEMO_SWEEP=on moves", { ...managedDemo, DEMO_SWEEP: "on" }, "Bearer s3cret", 200, ["sweep:on"]],
+  ["managed, DEMO=true is not DEMO=1", { ...managedDemo, DEMO: "true" }, "Bearer s3cret", 204, []],
+  ["self-hosted, right secret: jobs", { CRON_SECRET: "s3cret", DEMO: "1" }, "Bearer s3cret", 200, ["jobs"]],
+  ["self-hosted, wrong secret", { CRON_SECRET: "s3cret" }, "Bearer x", 401, []],
+]) {
+  calls.length = 0;
+  const log = console.log;
+  console.log = () => {};
+  const r = await cronResponse(req(auth), env, work);
+  console.log = log;
+  strictEqual(r.status, status, what);
+  deepStrictEqual(calls, ran, what);
+}
+console.log("smoke: cron route answers ok");
+
+// --- the sweep, against an in-memory store with Filelayer's visibility rules ---
+const DAY = SWEEP_MAX_AGE_MS;
+const T = Date.parse("2027-01-10T12:00:00Z");
+const old = new Date(T - DAY - 60_000).toISOString();
+const young = new Date(T - DAY + 60_000).toISOString();
+function store(files) {
+  const live = new Map(files.map((f) => [f.id, { ...f }]));
+  const trashed = new Set();
+  // What files.list shows an actor: ready files of its workspace that are not someone else's private ones
+  // (adminPrivateAccess "none"), in id order, a page of `size`.
+  const visible = (a) => [...live.values()].filter((f) => f.workspace === a.workspace && !trashed.has(f.id) && (f.access !== "private" || f.uploadedBy === a.user)).sort((x, y) => (x.id < y.id ? -1 : 1));
+  return {
+    trashed,
+    list: async (a, cursor, size = 2) => {
+      await null;
+      const all = visible(a).filter((f) => !cursor || f.id > cursor);
+      const files = all.slice(0, size);
+      return { files, nextCursor: all.length > size ? files.at(-1).id : null };
+    },
+    trash: async (a, id) => {
+      await null;
+      const f = live.get(id);
+      if (!f || trashed.has(id) || f.workspace !== a.workspace || (f.access === "private" && f.uploadedBy !== a.user)) throw Object.assign(new Error("not found"), { code: "not_found" });
+      trashed.add(id);
+    },
+  };
+}
+const orgs = { o1: [{ user: "u1", role: "member" }, { user: "u2", role: "admin" }, { user: "u3", role: null }], o2: [{ user: "u4", role: "member" }] };
+const deps = (s, extra = {}) => ({
+  organizations: async function* () { for (const o of Object.keys(orgs)) yield o; },
+  members: async function* (o) { for (const m of orgs[o]) yield m; },
+  list: (a, c) => s.list(a, c),
+  trash: (a, id) => s.trash(a, id),
+  now: () => T,
+  ...extra,
+});
+const files = () => [
+  { id: "f01", workspace: "o1", uploadedBy: "u1", access: "workspace", createdAt: old },
+  { id: "f02", workspace: "o1", uploadedBy: "u1", access: "private", createdAt: old },
+  { id: "f03", workspace: "o1", uploadedBy: "u1", access: "workspace", createdAt: young },
+  { id: "f04", workspace: "o1", uploadedBy: "u2", access: "private", createdAt: old },
+  { id: "f05", workspace: "o1", uploadedBy: null, access: "workspace", createdAt: old },
+  { id: "f06", workspace: "o1", uploadedBy: "gone", access: "private", createdAt: old }, // left the org: the LIMIT
+  { id: "f07", workspace: "o1", uploadedBy: "u3", access: "workspace", createdAt: old }, // no role: nobody acts as u3
+  { id: "f08", workspace: "o2", uploadedBy: "u4", access: "workspace", createdAt: old },
+  { id: "f09", workspace: "o2", uploadedBy: "u4", access: "private", createdAt: young },
+];
+
+// Dry: counts and moves nothing.
+{
+  const s = store(files());
+  const r = await sweep(deps(s), { mode: "dry" });
+  deepStrictEqual({ ...r }, { mode: "dry", workspaces: 2, reviewed: r.reviewed, matched: 5, moved: 0, alreadyGone: 0, failed: 0, more: false, perWorkspace: [4, 1] });
+  strictEqual(s.trashed.size, 0, "dry moves nothing");
+}
+// On: only own files older than a day, plus the no-uploader file for the first admin.
+{
+  const s = store(files());
+  const r = await sweep(deps(s), { mode: "on" });
+  deepStrictEqual([...s.trashed].sort(), ["f01", "f02", "f04", "f05", "f08"], "on: the old own files and the no-uploader one");
+  strictEqual(r.moved, 5);
+  ok(!s.trashed.has("f06") && !s.trashed.has("f07"), "the LIMIT: files of someone nobody acts as stay");
+  // An answer holds counts only.
+  ok(!/f0\d|u\d|o\d/.test(JSON.stringify(r)), "no ids in the result");
+}
+// The cap: at most `limit` a pass, then more.
+{
+  const s = store(files());
+  const r = await sweep(deps(s), { mode: "on", limit: 2 });
+  strictEqual(r.moved, 2);
+  strictEqual(r.more, true, "limit reached: more");
+  const r2 = await sweep(deps(s), { mode: "on" });
+  strictEqual(r.moved + r2.moved, 5, "the next pass takes the rest");
+  strictEqual(r2.more, false);
+}
+// The time budget, with a clock that moves 1 s at every read: stops, says more, and the rest stays.
+{
+  const s = store(files());
+  let t = T;
+  const r = await sweep(deps(s, { now: () => (t += 1000) }), { mode: "on", budgetMs: 4000 });
+  strictEqual(r.more, true, "budget spent: more");
+  ok(r.moved < 5, "budget spent: not everything moved");
+  strictEqual(r.failed, 0);
+}
+// Two passes at once over the same files: every old own file moved once; the loser counts it as already
+// gone; nothing outside the filter is touched.
+{
+  const s = store(files());
+  const [a, b] = await Promise.all([sweep(deps(s), { mode: "on" }), sweep(deps(s), { mode: "on" })]);
+  deepStrictEqual([...s.trashed].sort(), ["f01", "f02", "f04", "f05", "f08"], "two at once: same set");
+  strictEqual(a.moved + b.moved, 5, "each file moved once");
+  strictEqual(a.failed + b.failed, 0, "no failures");
+  // The race was reached: one pass found files the other had just moved.
+  ok(a.alreadyGone + b.alreadyGone > 0, `two at once: the race was not reached (${JSON.stringify([a, b])})`);
+}
+// A failure that is not not_found is counted and the pass goes on.
+{
+  const s = store(files());
+  const r = await sweep(deps(s, { trash: async (a, id) => { if (id === "f01") throw Object.assign(new Error("x"), { code: "unavailable" }); return s.trash(a, id); } }), { mode: "on" });
+  strictEqual(r.failed, 1);
+  strictEqual(r.moved, 4);
+}
+console.log("smoke: demo sweep ok");

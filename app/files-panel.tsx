@@ -9,7 +9,7 @@ const fl = createClient();
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-export function FilesPanel({ canReadAudit }: { canReadAudit: boolean }) {
+export function FilesPanel({ canReadAudit, sweeps = false }: { canReadAudit: boolean; sweeps?: boolean }) {
   const [files, setFiles] = useState<FileObject[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
@@ -55,6 +55,7 @@ export function FilesPanel({ canReadAudit }: { canReadAudit: boolean }) {
     <div className="space-y-8">
       <section className="space-y-3">
         <h1 className="text-2xl font-semibold">Files of this organization</h1>
+        {sweeps && <p className="text-sm opacity-70">This is a public demo: files are deleted automatically after 24 hours.</p>}
         <div className="flex flex-wrap items-center gap-3">
           <input type="file" onChange={(e) => void upload(e.currentTarget)} className="text-sm" />
           <label className="text-sm">
