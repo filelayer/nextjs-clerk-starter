@@ -1,0 +1,14 @@
+{
+  // Opens this starter in a GitHub Codespace with nothing else to install.
+  // Node 24 on Debian bookworm, one image pinned by its digest (tag 4.0.13-24-bookworm).
+  // No database to run: without DATABASE_URL the app uses a temporary one (lib/database.ts).
+  // Clerk is not set up here on purpose: you run `npm run clerk:init` yourself (README, "Open in a Codespace").
+  "name": "Next.js + Clerk + Filelayer starter",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:4.0.13-24-bookworm@sha256:df5c21fdbb9cfa3ee2aae7f05499af7acf073597d250d07476df2d8515c4b853",
+  "postCreateCommand": "npm ci",
+  "forwardPorts": [3000],
+  "portsAttributes": {
+    "3000": { "label": "app", "onAutoForward": "notify" }
+  },
+  "containerEnv": { "NEXT_TELEMETRY_DISABLED": "1" }
+}
