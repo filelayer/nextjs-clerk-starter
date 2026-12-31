@@ -12,7 +12,7 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 // 1.5 KiB, with a no-break space so the number and its unit stay on one line.
 const kib = (bytes: number) => `${(bytes / 1024).toFixed(1)}\u00a0KiB`;
 
-const button = "rounded border px-2 py-1 disabled:opacity-50";
+const button = "whitespace-nowrap rounded border px-2 py-1 disabled:opacity-50";
 
 export function FilesPanel({ canReadAudit }: { canReadAudit: boolean }) {
   const [files, setFiles] = useState<FileObject[]>([]);
@@ -173,7 +173,7 @@ function FileRow({ file, onChange, onError }: { file: FileObject; onChange: () =
         <ul className="space-y-1 text-xs">
           {shares.length === 0 && <li className="opacity-70">No links.</li>}
           {shares.map((s) => (
-            <li key={s.id} className="flex items-center gap-2">
+            <li key={s.id} className="flex flex-wrap items-center gap-2">
               <span className="tabular-nums">
                 <span translate="no">{s.id}</span> · {s.active ? `active until ${s.expiresAt ? new Date(s.expiresAt).toLocaleString() : "revoked"}` : "not active"} · {s.downloadCount} downloads
               </span>
