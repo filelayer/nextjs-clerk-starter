@@ -1,6 +1,6 @@
 # Next.js + Clerk + Filelayer starter
 
-[Open it in a GitHub Codespace](https://codespaces.new/filelayer/nextjs-clerk-starter) to run it in your browser with nothing to install. You need a GitHub account, and the Codespace runs on that account's Codespaces hours. Inside it, `npm run clerk:init` creates a temporary Clerk development application with no Clerk account: see [Open in a Codespace](#open-in-a-codespace).
+The repository has a [GitHub Codespace](https://codespaces.new/filelayer/nextjs-clerk-starter) configuration, to try it without installing anything on your machine. You need a GitHub account, and the Codespace runs on that account's Codespaces hours. Inside it, `npm run clerk:init` creates a Clerk development application with no Clerk account: see [Open in a Codespace](#open-in-a-codespace).
 
 A Next.js app where each Clerk organization has its own private files. Members upload and download, share a file with someone outside through a link, take that link back at any time, and admins see which member, or which share link, opened each file.
 
