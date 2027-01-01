@@ -4,7 +4,7 @@ import { spawn } from "node:child_process";
 import { deepStrictEqual } from "node:assert";
 import { demoSettings } from "../lib/demo.ts";
 import { publicUrl } from "../lib/public-url.ts";
-import { busyLabel, downloads } from "../lib/labels.ts";
+import { busyLabel, downloads, listState } from "../lib/labels.ts";
 await import("./demo-sweep-check.mjs");
 await import("./codespaces-check.mjs");
 
@@ -29,6 +29,8 @@ console.log("smoke: public URL ok");
 // The file panel's words: one download in the singular, a busy button keeps its label and adds an ellipsis.
 deepStrictEqual([0, 1, 2].map(downloads), ["0\u00a0downloads", "1\u00a0download", "2\u00a0downloads"], "downloads()");
 deepStrictEqual([busyLabel("Move to trash", true), busyLabel("Move to trash", false)], ["Move to trash\u2026", "Move to trash"], "busyLabel()");
+// The list: Loading only before the first answer with no error; a failed first list shows the error and Try again.
+deepStrictEqual([listState(null, null), listState(null, "offline"), listState([], null), listState([{}], null), listState([], "later error")], ["loading", "failed", "empty", "files", "empty"], "listState()");
 console.log("smoke: panel labels ok");
 
 const port = 3100;

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { createClient, type AuditEvent, type FileObject, type Share } from "filelayer/client";
-import { busyLabel, downloads } from "@/lib/labels";
+import { busyLabel, downloads, listState } from "@/lib/labels";
 
 // The browser client talks to the handler mounted at /api/filelayer. Every call carries the
 // Clerk session cookie; the server decides who is asking (lib/filelayer.ts, resolveActor).
@@ -22,6 +22,7 @@ export function FilesPanel({ canReadAudit, sweeps = false }: { canReadAudit: boo
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
   const [access, setAccess] = useState<"workspace" | "private">("workspace");
+  const [retrying, setRetrying] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
@@ -59,6 +60,8 @@ export function FilesPanel({ canReadAudit, sweeps = false }: { canReadAudit: boo
     }
   }
 
+  const state = listState(files, error);
+
   return (
     <div className="space-y-8">
       <section className="space-y-3">
@@ -79,8 +82,24 @@ export function FilesPanel({ canReadAudit, sweeps = false }: { canReadAudit: boo
       </section>
 
       <ul className="divide-y divide-black/10 rounded border border-black/10 dark:divide-white/15 dark:border-white/15">
-        {files === null && <li className="p-4 text-sm opacity-70" role="status">Loading…</li>}
-        {files?.length === 0 && <li className="p-4 text-sm opacity-70">No files yet.</li>}
+        {state === "loading" && <li className="p-4 text-sm opacity-70" role="status">Loading…</li>}
+        {state === "failed" && (
+          <li className="flex flex-wrap items-center gap-2 p-4 text-sm">
+            <span className="opacity-70">The list did not load.</span>
+            <button
+              className={button}
+              disabled={retrying}
+              onClick={async () => {
+                setRetrying(true);
+                await refresh();
+                setRetrying(false);
+              }}
+            >
+              {busyLabel("Try again", retrying)}
+            </button>
+          </li>
+        )}
+        {state === "empty" && <li className="p-4 text-sm opacity-70">No files yet.</li>}
         {files?.map((f) => (
           <FileRow key={f.id} file={f} onChange={refresh} onError={setError} />
         ))}
