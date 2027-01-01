@@ -13,7 +13,7 @@ Files are handled by [Filelayer](https://filelayer.dev), an open-source TypeScri
 - Upload from the browser with progress. With Managed or your own bucket the bytes go straight to storage; with the local development folder they go through the app. A file is visible to the whole organization, or only to the person who uploaded it.
 - Download through a short-lived URL.
 - Share links that expire in 7 days and can be revoked one by one. A revoked link stops working on the next request.
-- Trash instead of delete.
+- Trash instead of delete. Moving a file to the trash asks first, because its share links stop working for good.
 - A record of access for admins: allowed and refused calls on files, links and uploads, with ids, never file names or contents.
 
 Who is asking always comes from the Clerk session, in `lib/filelayer.ts`: the signed-in user, the active organization and the role in it (`org:admin` is admin, `org:member` is member). Never from the URL, the body or a header.
