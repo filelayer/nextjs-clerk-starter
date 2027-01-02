@@ -2,6 +2,16 @@
 
 This is the Next.js + Clerk + Filelayer starter: a Next.js app where each Clerk organization has its own private files, with share links you can take back and a record of who opened what. Files are handled by Filelayer, an open-source TypeScript library for your users' files.
 
+## The page, checked against Vercel's Web Interface Guidelines (unreleased)
+
+Vercel's template directory asks for a design that follows its Web Interface Guidelines (vercel.com/design/guidelines). On 1 January 2027 the page was read against them and these changed:
+
+Moving a file to the trash now asks first, in place, as revoking a link already did, because the trash revokes the file's share links for good and stops serving a public file. While the list loads the page says "Loading…", and "No files yet." appears only once the list has loaded and holds no file that person can see. If that first list fails, the page shows the error and a "Try again" button instead of a "Loading…" that never ends. A button that is working keeps its label and adds an ellipsis, as in "Move to trash…". On phones the file picker and the visibility menu use 16 px text, so iOS does not zoom in on them, and buttons are at least 44 px tall; from the sm breakpoint up both keep their size. Long file names wrap instead of overflowing the row. A link opened once reads "1 download".
+
+The page has a "Skip to content" link that appears on the first Tab, the browser's bars take the page's light or dark background (theme-color), the text uses the system font instead of Arial, and the unused Geist font variables are gone. The record of access has padding in its cells.
+
+The smoke check covers the download count, the busy label, the state of the list, the skip link and both theme colors. The rest was checked by reading the code and by the type check and the build: nobody has looked at it on a screen, because that needs Clerk keys.
+
 ## The Codespace section says Organizations start turned off (unreleased)
 
 The application `clerk:init` creates has Organizations turned off. In a codespace on 31 December 2026, Clerk asked to turn them on after sign-up, and one click did it and created "My Organization". The section "Open in a Codespace" now says so.

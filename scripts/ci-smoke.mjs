@@ -4,6 +4,7 @@ import { spawn } from "node:child_process";
 import { deepStrictEqual } from "node:assert";
 import { demoSettings } from "../lib/demo.ts";
 import { publicUrl } from "../lib/public-url.ts";
+import { busyLabel, downloads, listState } from "../lib/labels.ts";
 await import("./demo-sweep-check.mjs");
 await import("./codespaces-check.mjs");
 
@@ -24,6 +25,13 @@ for (const [env, want] of [[{}, undefined], [{ VERCEL_PROJECT_PRODUCTION_URL: "d
   deepStrictEqual(publicUrl(env), want, `publicUrl(${JSON.stringify(env)})`);
 }
 console.log("smoke: public URL ok");
+
+// The file panel's words: one download in the singular, a busy button keeps its label and adds an ellipsis.
+deepStrictEqual([0, 1, 2].map(downloads), ["0\u00a0downloads", "1\u00a0download", "2\u00a0downloads"], "downloads()");
+deepStrictEqual([busyLabel("Move to trash", true), busyLabel("Move to trash", false)], ["Move to trash\u2026", "Move to trash"], "busyLabel()");
+// The list: Loading only before the first answer with no error; a failed first list shows the error and Try again.
+deepStrictEqual([listState(null, null), listState(null, "offline"), listState([], null), listState([{}], null), listState([], "later error")], ["loading", "failed", "empty", "files", "empty"], "listState()");
+console.log("smoke: panel labels ok");
 
 const port = 3100;
 const base = `http://127.0.0.1:${port}`;
@@ -56,6 +64,26 @@ for (const [path, expected] of checks) {
     console.log(`smoke: ${path} FAIL, ${e.name} after ${Date.now() - t0} ms`);
     failed++;
   }
+}
+// The signed-out home page: a skip link to the main region, and the browser bars in the light and dark backgrounds.
+try {
+  const r = await get("/", 5000);
+  const html = await r.text();
+  const wants = [
+    ['skip link', /<a href="#main"[^>]*>Skip to content<\/a>/],
+    ['main target', /<main id="main"/],
+    // Attribute order is Next's to choose, so each pair is matched inside one tag, in either order.
+    ['light theme-color', /<meta name="theme-color"(?=[^>]*content="#ffffff")(?=[^>]*media="\(prefers-color-scheme: light\)")[^>]*>/],
+    ['dark theme-color', /<meta name="theme-color"(?=[^>]*content="#0a0a0a")(?=[^>]*media="\(prefers-color-scheme: dark\)")[^>]*>/],
+  ];
+  for (const [what, re] of wants) {
+    const ok = re.test(html);
+    console.log(`smoke: home page ${what} ${ok ? "ok" : "FAIL"}`);
+    if (!ok) failed++;
+  }
+} catch (e) {
+  console.log(`smoke: home page FAIL, ${e.name}`);
+  failed++;
 }
 server.kill();
 
